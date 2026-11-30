@@ -509,26 +509,14 @@ try {
   dotenv.config();
 } catch {
 }
-var CIPHER_KEY = 90;
-function decrypt(cipherText) {
-  try {
-    const buf = Buffer.from(cipherText, "base64").map((b) => b ^ CIPHER_KEY);
-    return buf.toString("utf-8");
-  } catch {
-    return "";
-  }
-}
-var OBF_DB = "";
-var OBF_TG = "";
-var OBF_ADMIN = "";
-var DATABASE_URL = process.env.DATABASE_URL || decrypt(OBF_DB);
-var TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || decrypt(OBF_TG);
-var ADMIN_ID = process.env.ADMIN_ID || decrypt(OBF_ADMIN);
+var DATABASE_URL = process.env.DATABASE_URL || "";
+var TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || "";
+var ADMIN_ID = process.env.ADMIN_ID || "";
 var WEB_APP_URL = process.env.WEB_APP_URL || "https://qrmenu-sigma-gold.vercel.app";
 var ADMIN_AUTH_TOKEN = process.env.ADMIN_AUTH_TOKEN || "cb_auth_session_token";
 
 // src/db/index.ts
-var sql = neon(DATABASE_URL);
+var sql = neon(DATABASE_URL || "postgresql://placeholder:placeholder@localhost/db");
 var cachedFoods = [...initialFoodItems];
 var cachedOrders = [];
 var cachedCalls = [];

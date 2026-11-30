@@ -3,7 +3,7 @@ import { FoodItem, Order, WaiterCall, AppSettings } from '../types';
 import { initialFoodItems } from '../data/mockData';
 import { DATABASE_URL } from '../config/env';
 
-const sql = neon(DATABASE_URL);
+const sql = neon(DATABASE_URL || 'postgresql://placeholder:placeholder@localhost/db');
 
 // Cache in-memory to survive momentary network hiccups
 let cachedFoods: FoodItem[] = [...initialFoodItems];
