@@ -2,8 +2,9 @@ import { neon } from '@neondatabase/serverless';
 import fs from 'fs';
 import path from 'path';
 import { initialFoodItems } from '../src/data/mockData';
+import { DATABASE_URL } from '../src/config/env';
 
-const connectionString = process.env.DATABASE_URL || 'postgresql://user:password@host/neondb?sslmode=require';
+const connectionString = DATABASE_URL;
 
 async function migrate() {
   console.log('Connecting to Neon PostgreSQL...');

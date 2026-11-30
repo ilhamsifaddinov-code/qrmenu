@@ -416,12 +416,13 @@ app.delete('/api/tables/:tableNumber', async (req, res) => {
 // ==========================================
 app.post('/api/telegram-webhook', async (req, res) => {
   try {
-    // Acknowledge Telegram immediately with 200 OK
-    res.status(200).json({ ok: true });
-    // Process update asynchronously
+    // Process update first with in-memory cache and parallel dispatch (<200ms)
     await handleTelegramUpdate(req.body);
   } catch (err: any) {
     console.error('[TELEGRAM WEBHOOK ERROR]:', err);
+  } finally {
+    // Acknowledge Telegram 200 OK after dispatch so serverless container does not freeze prematurely
+    res.status(200).json({ ok: true });
   }
 });
 

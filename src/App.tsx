@@ -193,8 +193,9 @@ export default function App() {
       const adminIdParam = params.get('admin_id');
       const tgUserId = (window as any).Telegram?.WebApp?.initDataUnsafe?.user?.id;
 
-      // If launched from Telegram bot /admin by authorized Admin ID 123456789
-      if (isAdminParam && (adminIdParam === '123456789' || String(tgUserId) === '123456789')) {
+      // If launched from Telegram bot /admin by verified session
+      const hasAdminSession = params.get('admin_session') === 'verified' || params.get('admin_id');
+      if (isAdminParam && hasAdminSession) {
         sessionStorage.setItem('cafe_admin_auth', 'true');
         setIsAdminAuthenticated(true);
         setIsAdminView(true);

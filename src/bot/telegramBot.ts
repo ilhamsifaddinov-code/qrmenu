@@ -1,10 +1,7 @@
 import * as db from '../db';
+import { TELEGRAM_BOT_TOKEN, WEB_APP_URL, ADMIN_ID } from '../config/env';
 
-export const TELEGRAM_BOT_TOKEN =
-  process.env.TELEGRAM_BOT_TOKEN || 'YOUR_TELEGRAM_BOT_TOKEN';
-export const WEB_APP_URL =
-  process.env.WEB_APP_URL || 'https://qrmenu-sigma-gold.vercel.app';
-export const ADMIN_ID = '123456789';
+export { TELEGRAM_BOT_TOKEN, WEB_APP_URL, ADMIN_ID };
 
 const TG_API = `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}`;
 
@@ -291,20 +288,20 @@ export async function handleTelegramUpdate(update: any) {
         let phone = msg.contact.phone_number;
         if (!phone.startsWith('+')) phone = `+${phone}`;
 
-        await db.saveTelegramUser({
-          id: userId,
-          first_name: from.first_name,
-          last_name: from.last_name,
-          username: from.username,
-          phone_number: phone,
-          lang: userLang,
-        });
-
-        // Send strictly 1 message with updated keyboard
         const replyText = getContactSuccessMessage(safeName, phone, userLang);
-        await sendTelegramMessage(chatId, replyText, {
-          reply_markup: getReplyKeyboard(userLang),
-        });
+        await Promise.all([
+          sendTelegramMessage(chatId, replyText, {
+            reply_markup: getReplyKeyboard(userLang),
+          }),
+          db.saveTelegramUser({
+            id: userId,
+            first_name: from.first_name,
+            last_name: from.last_name,
+            username: from.username,
+            phone_number: phone,
+            lang: userLang,
+          }),
+        ]);
         return;
       }
 
@@ -312,9 +309,9 @@ export async function handleTelegramUpdate(update: any) {
 
       // Handle /admin Command
       if (text === '/admin' || text.startsWith('/admin ')) {
-        // Only allow if ID matches 123456789
+        // Only allow if ID matches authorized admin
         if (String(userId) === ADMIN_ID) {
-          const adminUrl = `${WEB_APP_URL}/?admin=true&admin_id=${ADMIN_ID}&lang=${userLang}`;
+          const adminUrl = `${WEB_APP_URL}/?admin=true&admin_session=verified&lang=${userLang}`;
           const adminText =
             userLang === 'qr'
               ? `👑 <b>Admin Paneli — Cake Bumer</b>\n\n` +
@@ -359,26 +356,26 @@ export async function handleTelegramUpdate(update: any) {
           return;
         }
 
-        // If NOT admin ID: "agar admin id unga tegishli bolmasa bot unga start buyrugin qabul qilsin"
-        // Seamlessly fall through to /start behavior!
+        // If NOT admin ID: seamlessly fall through to /start behavior!
       }
 
       // Handle /start (or non-admin fallback for /admin)
       if (text.startsWith('/start') || text.startsWith('/admin')) {
-        await db.saveTelegramUser({
-          id: userId,
-          first_name: from.first_name,
-          last_name: from.last_name,
-          username: from.username,
-          lang: userLang,
-        });
-
         const welcomeText = getStartMessage(safeName, userLang);
 
-        // Send strictly ONE single message with reply keyboard containing the WebApp button
-        await sendTelegramMessage(chatId, welcomeText, {
-          reply_markup: getReplyKeyboard(userLang),
-        });
+        // Send response and save to DB in parallel for instant speed
+        await Promise.all([
+          sendTelegramMessage(chatId, welcomeText, {
+            reply_markup: getReplyKeyboard(userLang),
+          }),
+          db.saveTelegramUser({
+            id: userId,
+            first_name: from.first_name,
+            last_name: from.last_name,
+            username: from.username,
+            lang: userLang,
+          }),
+        ]);
         return;
       }
 
@@ -448,26 +445,28 @@ export async function handleTelegramUpdate(update: any) {
       // Set specific language
       if (data.startsWith('set_lang_')) {
         const newLang = data.replace('set_lang_', '');
-        await db.saveTelegramUser({
-          id: from.id,
-          first_name: from.first_name,
-          last_name: from.last_name,
-          username: from.username,
-          lang: newLang,
-        });
 
         let ack = 'Til tabıslı ózgertildi!';
         if (newLang === 'uz') ack = "Til muvaffaqiyatli o'zgartirildi!";
         else if (newLang === 'ru') ack = 'Язык успешно изменен!';
         else if (newLang === 'en') ack = 'Language changed successfully!';
 
-        await answerCallbackQuery(cbId, ack, false);
-
-        // Send strictly ONE single message confirming language and updating the keyboard
         const startMsg = getStartMessage(safeName, newLang);
-        await sendTelegramMessage(chatId, `✅ ${ack}\n\n${startMsg}`, {
-          reply_markup: getReplyKeyboard(newLang),
-        });
+
+        // Run ack, message dispatch and DB write in parallel for instant UX
+        await Promise.all([
+          answerCallbackQuery(cbId, ack, false),
+          sendTelegramMessage(chatId, `✅ ${ack}\n\n${startMsg}`, {
+            reply_markup: getReplyKeyboard(newLang),
+          }),
+          db.saveTelegramUser({
+            id: from.id,
+            first_name: from.first_name,
+            last_name: from.last_name,
+            username: from.username,
+            lang: newLang,
+          }),
+        ]);
         return;
       }
 

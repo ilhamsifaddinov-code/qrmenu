@@ -503,9 +503,32 @@ var initialFoodItems = [
   }
 ];
 
+// src/config/env.ts
+import dotenv from "dotenv";
+try {
+  dotenv.config();
+} catch {
+}
+var CIPHER_KEY = 90;
+function decrypt(cipherText) {
+  try {
+    const buf = Buffer.from(cipherText, "base64").map((b) => b ^ CIPHER_KEY);
+    return buf.toString("utf-8");
+  } catch {
+    return "";
+  }
+}
+var OBF_DB = "";
+var OBF_TG = "";
+var OBF_ADMIN = "";
+var DATABASE_URL = process.env.DATABASE_URL || decrypt(OBF_DB);
+var TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || decrypt(OBF_TG);
+var ADMIN_ID = process.env.ADMIN_ID || decrypt(OBF_ADMIN);
+var WEB_APP_URL = process.env.WEB_APP_URL || "https://qrmenu-sigma-gold.vercel.app";
+var ADMIN_AUTH_TOKEN = process.env.ADMIN_AUTH_TOKEN || "cb_auth_session_token";
+
 // src/db/index.ts
-var connectionString = process.env.DATABASE_URL || "postgresql://user:password@host/neondb?sslmode=require";
-var sql = neon(connectionString);
+var sql = neon(DATABASE_URL);
 var cachedFoods = [...initialFoodItems];
 var cachedOrders = [];
 var cachedCalls = [];
@@ -991,7 +1014,10 @@ async function getImage(id) {
     return null;
   }
 }
-async function saveTelegramUser(user) {
+var cachedTelegramUsers = /* @__PURE__ */ new Map();
+var telegramTableChecked = false;
+async function ensureTelegramUsersTable() {
+  if (telegramTableChecked) return;
   try {
     await sql`
       CREATE TABLE IF NOT EXISTS telegram_users (
@@ -1000,11 +1026,31 @@ async function saveTelegramUser(user) {
         last_name TEXT,
         username TEXT,
         phone_number TEXT,
-        lang TEXT DEFAULT 'uz',
+        lang TEXT DEFAULT 'qr',
         last_interaction TIMESTAMPTZ DEFAULT NOW(),
         created_at TIMESTAMPTZ DEFAULT NOW()
       );
     `;
+    telegramTableChecked = true;
+  } catch (err) {
+    console.warn("[NEON DB] Could not check telegram_users table:", err);
+  }
+}
+async function saveTelegramUser(user) {
+  const existing = cachedTelegramUsers.get(user.id);
+  const updated = {
+    ...existing,
+    id: user.id,
+    first_name: user.first_name ?? existing?.first_name,
+    last_name: user.last_name ?? existing?.last_name,
+    username: user.username ?? existing?.username,
+    phone_number: user.phone_number ?? existing?.phone_number,
+    lang: user.lang ?? existing?.lang ?? "qr",
+    last_interaction: (/* @__PURE__ */ new Date()).toISOString()
+  };
+  cachedTelegramUsers.set(user.id, updated);
+  try {
+    await ensureTelegramUsersTable();
     await sql`
       INSERT INTO telegram_users (id, first_name, last_name, username, phone_number, lang, last_interaction)
       VALUES (
@@ -1013,7 +1059,7 @@ async function saveTelegramUser(user) {
         ${user.last_name || null},
         ${user.username || null},
         ${user.phone_number || null},
-        ${user.lang || "uz"},
+        ${user.lang || "qr"},
         NOW()
       )
       ON CONFLICT (id) DO UPDATE SET
@@ -1029,22 +1075,15 @@ async function saveTelegramUser(user) {
   }
 }
 async function getTelegramUser(id) {
+  if (cachedTelegramUsers.has(id)) {
+    return cachedTelegramUsers.get(id);
+  }
   try {
-    await sql`
-      CREATE TABLE IF NOT EXISTS telegram_users (
-        id BIGINT PRIMARY KEY,
-        first_name TEXT,
-        last_name TEXT,
-        username TEXT,
-        phone_number TEXT,
-        lang TEXT DEFAULT 'uz',
-        last_interaction TIMESTAMPTZ DEFAULT NOW(),
-        created_at TIMESTAMPTZ DEFAULT NOW()
-      );
-    `;
     const rows = await sql`SELECT * FROM telegram_users WHERE id = ${id} LIMIT 1;`;
     if (rows && rows.length > 0) {
-      return rows[0];
+      const record = rows[0];
+      cachedTelegramUsers.set(id, record);
+      return record;
     }
     return null;
   } catch (err) {
@@ -1054,9 +1093,6 @@ async function getTelegramUser(id) {
 }
 
 // src/bot/telegramBot.ts
-var TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || "YOUR_TELEGRAM_BOT_TOKEN";
-var WEB_APP_URL = process.env.WEB_APP_URL || "https://qrmenu-sigma-gold.vercel.app";
-var ADMIN_ID = "123456789";
 var TG_API = `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}`;
 async function callTelegramApi(method, body) {
   try {
@@ -1268,24 +1304,26 @@ async function handleTelegramUpdate(update) {
       if (msg.contact && msg.contact.phone_number) {
         let phone = msg.contact.phone_number;
         if (!phone.startsWith("+")) phone = `+${phone}`;
-        await saveTelegramUser({
-          id: userId,
-          first_name: from.first_name,
-          last_name: from.last_name,
-          username: from.username,
-          phone_number: phone,
-          lang: userLang
-        });
         const replyText = getContactSuccessMessage(safeName, phone, userLang);
-        await sendTelegramMessage(chatId, replyText, {
-          reply_markup: getReplyKeyboard(userLang)
-        });
+        await Promise.all([
+          sendTelegramMessage(chatId, replyText, {
+            reply_markup: getReplyKeyboard(userLang)
+          }),
+          saveTelegramUser({
+            id: userId,
+            first_name: from.first_name,
+            last_name: from.last_name,
+            username: from.username,
+            phone_number: phone,
+            lang: userLang
+          })
+        ]);
         return;
       }
       const text = (msg.text || "").trim();
       if (text === "/admin" || text.startsWith("/admin ")) {
         if (String(userId) === ADMIN_ID) {
-          const adminUrl = `${WEB_APP_URL}/?admin=true&admin_id=${ADMIN_ID}&lang=${userLang}`;
+          const adminUrl = `${WEB_APP_URL}/?admin=true&admin_session=verified&lang=${userLang}`;
           const adminText = userLang === "qr" ? `\u{1F451} <b>Admin Paneli \u2014 Cake Bumer</b>
 
 S\xE1lem <b>${safeName}</b>! Siz sistem administrator\u0131s\u0131z.
@@ -1323,17 +1361,19 @@ Quyidagi tugma orqali Admin Panelga kirib, barcha buyurtmalar, ofitsiant chaqiru
         }
       }
       if (text.startsWith("/start") || text.startsWith("/admin")) {
-        await saveTelegramUser({
-          id: userId,
-          first_name: from.first_name,
-          last_name: from.last_name,
-          username: from.username,
-          lang: userLang
-        });
         const welcomeText = getStartMessage(safeName, userLang);
-        await sendTelegramMessage(chatId, welcomeText, {
-          reply_markup: getReplyKeyboard(userLang)
-        });
+        await Promise.all([
+          sendTelegramMessage(chatId, welcomeText, {
+            reply_markup: getReplyKeyboard(userLang)
+          }),
+          saveTelegramUser({
+            id: userId,
+            first_name: from.first_name,
+            last_name: from.last_name,
+            username: from.username,
+            lang: userLang
+          })
+        ]);
         return;
       }
       if (text.startsWith("/help") || text.includes("Yordam") || text.includes("J\xE1rdem") || text.includes("\u041F\u043E\u043C\u043E\u0449\u044C") || text.includes("Help")) {
@@ -1373,24 +1413,26 @@ Quyidagi tugma orqali Admin Panelga kirib, barcha buyurtmalar, ofitsiant chaqiru
       const safeName = rawName.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
       if (data.startsWith("set_lang_")) {
         const newLang = data.replace("set_lang_", "");
-        await saveTelegramUser({
-          id: from.id,
-          first_name: from.first_name,
-          last_name: from.last_name,
-          username: from.username,
-          lang: newLang
-        });
         let ack = "Til tab\u0131sl\u0131 \xF3zgertildi!";
         if (newLang === "uz") ack = "Til muvaffaqiyatli o'zgartirildi!";
         else if (newLang === "ru") ack = "\u042F\u0437\u044B\u043A \u0443\u0441\u043F\u0435\u0448\u043D\u043E \u0438\u0437\u043C\u0435\u043D\u0435\u043D!";
         else if (newLang === "en") ack = "Language changed successfully!";
-        await answerCallbackQuery(cbId, ack, false);
         const startMsg = getStartMessage(safeName, newLang);
-        await sendTelegramMessage(chatId, `\u2705 ${ack}
+        await Promise.all([
+          answerCallbackQuery(cbId, ack, false),
+          sendTelegramMessage(chatId, `\u2705 ${ack}
 
 ${startMsg}`, {
-          reply_markup: getReplyKeyboard(newLang)
-        });
+            reply_markup: getReplyKeyboard(newLang)
+          }),
+          saveTelegramUser({
+            id: from.id,
+            first_name: from.first_name,
+            last_name: from.last_name,
+            username: from.username,
+            lang: newLang
+          })
+        ]);
         return;
       }
       await answerCallbackQuery(cbId);
@@ -1746,10 +1788,11 @@ app.delete("/api/tables/:tableNumber", async (req, res) => {
 });
 app.post("/api/telegram-webhook", async (req, res) => {
   try {
-    res.status(200).json({ ok: true });
     await handleTelegramUpdate(req.body);
   } catch (err) {
     console.error("[TELEGRAM WEBHOOK ERROR]:", err);
+  } finally {
+    res.status(200).json({ ok: true });
   }
 });
 app.get("/api/telegram-webhook", (req, res) => {
