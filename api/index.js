@@ -2,6 +2,7 @@
 import express from "express";
 import path from "path";
 import fs from "fs";
+import crypto from "crypto";
 
 // src/db/index.ts
 import { neon } from "@neondatabase/serverless";
@@ -1311,7 +1312,7 @@ async function handleTelegramUpdate(update) {
       const text = (msg.text || "").trim();
       if (text === "/admin" || text.startsWith("/admin ")) {
         if (String(userId) === ADMIN_ID) {
-          const adminUrl = `${WEB_APP_URL}/?admin=true&admin_session=verified&lang=${userLang}`;
+          const adminUrl = `${WEB_APP_URL}/?admin=true&lang=${userLang}`;
           const adminText = userLang === "qr" ? `\u{1F451} <b>Admin Paneli \u2014 Cake Bumer</b>
 
 S\xE1lem <b>${safeName}</b>! Siz sistem administrator\u0131s\u0131z.
@@ -1790,6 +1791,36 @@ app.get("/api/telegram-webhook", (req, res) => {
     webAppUrl: WEB_APP_URL,
     time: (/* @__PURE__ */ new Date()).toISOString()
   });
+});
+app.post("/api/telegram/verify-admin", (req, res) => {
+  try {
+    const { initData } = req.body || {};
+    if (!initData || !TELEGRAM_BOT_TOKEN || !ADMIN_ID) {
+      return res.json({ authorized: false });
+    }
+    const params = new URLSearchParams(initData);
+    const hash = params.get("hash");
+    if (!hash) {
+      return res.json({ authorized: false });
+    }
+    params.delete("hash");
+    const dataCheckString = Array.from(params.entries()).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => `${k}=${v}`).join("\n");
+    const secretKey = crypto.createHmac("sha256", "WebAppData").update(TELEGRAM_BOT_TOKEN).digest();
+    const expectedHash = crypto.createHmac("sha256", secretKey).update(dataCheckString).digest("hex");
+    if (expectedHash !== hash) {
+      return res.json({ authorized: false });
+    }
+    const userRaw = params.get("user");
+    if (!userRaw) {
+      return res.json({ authorized: false });
+    }
+    const user = JSON.parse(userRaw);
+    const isAdmin = String(user?.id) === String(ADMIN_ID);
+    return res.json({ authorized: isAdmin });
+  } catch (err) {
+    console.error("[TELEGRAM ADMIN VERIFY ERROR]:", err);
+    return res.json({ authorized: false });
+  }
 });
 app.get("/api/telegram/setup", async (req, res) => {
   try {

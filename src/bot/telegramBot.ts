@@ -311,7 +311,7 @@ export async function handleTelegramUpdate(update: any) {
       if (text === '/admin' || text.startsWith('/admin ')) {
         // Only allow if ID matches authorized admin
         if (String(userId) === ADMIN_ID) {
-          const adminUrl = `${WEB_APP_URL}/?admin=true&admin_session=verified&lang=${userLang}`;
+          const adminUrl = `${WEB_APP_URL}/?admin=true&lang=${userLang}`;
           const adminText =
             userLang === 'qr'
               ? `👑 <b>Admin Paneli — Cake Bumer</b>\n\n` +

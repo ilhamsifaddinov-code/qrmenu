@@ -190,25 +190,36 @@ export default function App() {
     try {
       const params = new URLSearchParams(window.location.search);
       const isAdminParam = params.get('admin') === 'true' || window.location.pathname === '/admin';
-      const adminIdParam = params.get('admin_id');
-      const tgUserId = (window as any).Telegram?.WebApp?.initDataUnsafe?.user?.id;
-
-      // If launched from Telegram bot /admin by verified session
-      const hasAdminSession = params.get('admin_session') === 'verified' || params.get('admin_id');
-      if (isAdminParam && hasAdminSession) {
-        sessionStorage.setItem('cafe_admin_auth', 'true');
-        setIsAdminAuthenticated(true);
-        setIsAdminView(true);
-        return;
-      }
+      const tgInitData = (window as any).Telegram?.WebApp?.initData;
 
       if (isAdminParam) {
         if (sessionStorage.getItem('cafe_admin_auth') === 'true') {
           setIsAdminAuthenticated(true);
           setIsAdminView(true);
-        } else {
-          setIsAdminAuthModalOpen(true);
+          return;
         }
+
+        if (tgInitData) {
+          fetch('/api/telegram/verify-admin', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ initData: tgInitData }),
+          })
+            .then((r) => r.json())
+            .then((data) => {
+              if (data?.authorized) {
+                sessionStorage.setItem('cafe_admin_auth', 'true');
+                setIsAdminAuthenticated(true);
+                setIsAdminView(true);
+              } else {
+                setIsAdminAuthModalOpen(true);
+              }
+            })
+            .catch(() => setIsAdminAuthModalOpen(true));
+          return;
+        }
+
+        setIsAdminAuthModalOpen(true);
       }
     } catch (e) {
       console.error(e);

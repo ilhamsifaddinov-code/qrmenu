@@ -1,9 +1,16 @@
 import express from 'express';
 import path from 'path';
 import fs from 'fs';
+import crypto from 'crypto';
 import * as db from './src/db';
 import { initialFoodItems } from './src/data/mockData';
-import { handleTelegramUpdate, setupTelegramWebhook, WEB_APP_URL } from './src/bot/telegramBot';
+import {
+  handleTelegramUpdate,
+  setupTelegramWebhook,
+  WEB_APP_URL,
+  TELEGRAM_BOT_TOKEN,
+  ADMIN_ID,
+} from './src/bot/telegramBot';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -433,6 +440,52 @@ app.get('/api/telegram-webhook', (req, res) => {
     webAppUrl: WEB_APP_URL,
     time: new Date().toISOString(),
   });
+});
+
+app.post('/api/telegram/verify-admin', (req, res) => {
+  try {
+    const { initData } = req.body || {};
+    if (!initData || !TELEGRAM_BOT_TOKEN || !ADMIN_ID) {
+      return res.json({ authorized: false });
+    }
+
+    const params = new URLSearchParams(initData);
+    const hash = params.get('hash');
+    if (!hash) {
+      return res.json({ authorized: false });
+    }
+    params.delete('hash');
+
+    const dataCheckString = Array.from(params.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([k, v]) => `${k}=${v}`)
+      .join('\n');
+
+    const secretKey = crypto
+      .createHmac('sha256', 'WebAppData')
+      .update(TELEGRAM_BOT_TOKEN)
+      .digest();
+    const expectedHash = crypto
+      .createHmac('sha256', secretKey)
+      .update(dataCheckString)
+      .digest('hex');
+
+    if (expectedHash !== hash) {
+      return res.json({ authorized: false });
+    }
+
+    const userRaw = params.get('user');
+    if (!userRaw) {
+      return res.json({ authorized: false });
+    }
+    const user = JSON.parse(userRaw);
+    const isAdmin = String(user?.id) === String(ADMIN_ID);
+
+    return res.json({ authorized: isAdmin });
+  } catch (err) {
+    console.error('[TELEGRAM ADMIN VERIFY ERROR]:', err);
+    return res.json({ authorized: false });
+  }
 });
 
 app.get('/api/telegram/setup', async (req, res) => {
