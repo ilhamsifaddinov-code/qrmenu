@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo, Suspense } from 'react';
+import React, { useEffect, useState, useMemo, useRef, Suspense } from 'react';
 import { Search, Flame, RotateCcw, ShoppingBag, ArrowRight } from 'lucide-react';
 import {
   CategoryId,
@@ -14,6 +14,7 @@ import { initialFoodItems } from './data/mockData';
 import { translations } from './i18n/translations';
 import { getFoodTitle, getFoodIngredients, formatPrice } from './utils/formatters';
 import { Header } from './components/Header';
+import { HeroVideoBanner } from './components/HeroVideoBanner';
 import { FoodCard } from './components/FoodCard';
 import { CartDrawer } from './components/CartDrawer';
 import { Footer } from './components/Footer';
@@ -238,13 +239,24 @@ export default function App() {
     }
   };
 
-  // 5. Filtering State
+  // 5. Filtering State & Menu Scroll Ref
+  const menuSectionRef = useRef<HTMLDivElement | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<CategoryId>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [maxCalories, setMaxCalories] = useState<number>(1000);
   const [isSpicyOnly, setIsSpicyOnly] = useState(false);
   const [isVegetarianOnly, setIsVegetarianOnly] = useState(false);
   const [isGlutenFreeOnly, setIsGlutenFreeOnly] = useState(false);
+
+  const handleScrollToMenu = () => {
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    menuSectionRef.current?.scrollIntoView({
+      behavior: prefersReduced ? 'auto' : 'smooth',
+      block: 'start',
+    });
+  };
 
   // 6. Orders & Waiter Calls (Synchronized with Backend Server)
   const [orders, setOrders] = useState<Order[]>(() => {
@@ -940,6 +952,9 @@ export default function App() {
           </Suspense>
         ) : (
           <>
+            {/* Compact Hero Video Banner (Cake Bumer style) */}
+            <HeroVideoBanner lang={lang} onScrollToMenu={handleScrollToMenu} />
+
             {/* Search Bar matching Image 2 */}
             <div className="relative w-full">
               <input
@@ -1058,7 +1073,11 @@ export default function App() {
             </div>
 
             {/* Food Grid: 2 columns on mobile, 3-4 on larger screens (Image 2) */}
-            <div className="space-y-3 pb-24 sm:pb-28">
+            <div
+              id="menu-section"
+              ref={menuSectionRef}
+              className="space-y-3 pb-24 sm:pb-28 scroll-mt-32"
+            >
               <div className="flex items-center justify-between">
                 <h2 className="font-serif font-bold text-base sm:text-lg text-[#2E1E17]">
                   {selectedCategory === 'all'

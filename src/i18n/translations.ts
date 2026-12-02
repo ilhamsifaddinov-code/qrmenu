@@ -32,6 +32,13 @@ export const translations: Record<Language, Record<string, string>> = {
     cancelBtn: 'Biykar etiw',
     loadingMenu: 'Menyu júklenbekte...',
 
+    // Hero Video Banner
+    heroTitle: 'Hár bir bólekte jıllıwlıq',
+    heroSubtitle: 'Cake Bumer — taza tortlar hám xosh iyisli kofe',
+    heroMenuBtn: 'Menyu',
+    heroPauseVideo: 'Videonı toqtatıw',
+    heroPlayVideo: 'Videonı qoyıw',
+
     // Auth & Admin
     loginRegister: 'Kiriw / Dizimnen ótiw',
     telegramFastLogin: 'Telegram WebApp arqalı tez kiriw',
@@ -211,6 +218,13 @@ export const translations: Record<Language, Record<string, string>> = {
     confirmYesBill: 'Ha, hisob so\'rash',
     cancelBtn: 'Bekor qilish',
     loadingMenu: 'Menyu yuklanmoqda...',
+
+    // Hero Video Banner
+    heroTitle: 'Har bir bo\'lakda iliqlik',
+    heroSubtitle: 'Cake Bumer — yangi tortlar va xushbo\'y qahva',
+    heroMenuBtn: 'Menyu',
+    heroPauseVideo: 'Videoni to\'xtatish',
+    heroPlayVideo: 'Videoni ijro etish',
 
     // Auth & Admin
     loginRegister: 'Kirish / Ro\'yxatdan o\'tish',
@@ -392,6 +406,13 @@ export const translations: Record<Language, Record<string, string>> = {
     cancelBtn: 'Отмена',
     loadingMenu: 'Меню загружается...',
 
+    // Hero Video Banner
+    heroTitle: 'Тепло в каждом кусочке',
+    heroSubtitle: 'Cake Bumer — свежие торты и ароматный кофе',
+    heroMenuBtn: 'Меню',
+    heroPauseVideo: 'Поставить видео на паузу',
+    heroPlayVideo: 'Воспроизвести видео',
+
     loginRegister: 'Вход / Регистрация',
     telegramFastLogin: 'Быстрый вход через Telegram WebApp',
     firstName: 'Имя',
@@ -561,6 +582,13 @@ export const translations: Record<Language, Record<string, string>> = {
     confirmYesBill: 'Yes, request bill',
     cancelBtn: 'Cancel',
     loadingMenu: 'Loading menu...',
+
+    // Hero Video Banner
+    heroTitle: 'Warmth in every slice',
+    heroSubtitle: 'Cake Bumer — fresh cakes & aromatic coffee',
+    heroMenuBtn: 'Menu',
+    heroPauseVideo: 'Pause video',
+    heroPlayVideo: 'Play video',
 
     loginRegister: 'Login / Register',
     telegramFastLogin: 'Fast login via Telegram WebApp',
