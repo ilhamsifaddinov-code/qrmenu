@@ -1126,6 +1126,19 @@ async function answerCallbackQuery(callbackQueryId, text, showAlert = false) {
     show_alert: showAlert
   });
 }
+async function sendKeyboardRemovalMarker(chatId) {
+  try {
+    const res = await callTelegramApi("sendMessage", {
+      chat_id: chatId,
+      text: "\u{1F370}",
+      disable_notification: true,
+      reply_markup: { remove_keyboard: true }
+    });
+    return res?.result?.message_id ?? null;
+  } catch {
+    return null;
+  }
+}
 async function setupTelegramWebhook(baseUrl) {
   const cleanBase = baseUrl.replace(/\/$/, "");
   const webhookUrl = `${cleanBase}/api/telegram-webhook`;
@@ -1340,9 +1353,11 @@ Quyidagi tugma orqali Admin Panelga kirib, barcha buyurtmalar, ofitsiant chaqiru
           return;
         }
       }
-      if (text.startsWith("/start") || text.startsWith("/admin")) {
+      if (text.startsWith("/start") || text.startsWith("/admin") || msg.contact) {
         const welcomeText = getStartMessage(safeName, userLang);
+        const clearMsgId = await sendKeyboardRemovalMarker(chatId);
         await Promise.all([
+          clearMsgId ? callTelegramApi("deleteMessage", { chat_id: chatId, message_id: clearMsgId }) : Promise.resolve(),
           sendTelegramMessage(chatId, welcomeText, {
             reply_markup: getMainInlineKeyboard(userLang)
           }),

@@ -73,6 +73,21 @@ export async function answerCallbackQuery(
   });
 }
 
+// Clear any previously cached bottom ReplyKeyboard (e.g. old phone-number button)
+async function sendKeyboardRemovalMarker(chatId: number | string): Promise<number | null> {
+  try {
+    const res = await callTelegramApi('sendMessage', {
+      chat_id: chatId,
+      text: '🍰',
+      disable_notification: true,
+      reply_markup: { remove_keyboard: true },
+    });
+    return res?.result?.message_id ?? null;
+  } catch {
+    return null;
+  }
+}
+
 // Setup Webhook, Menu Button & Public Commands
 export async function setupTelegramWebhook(baseUrl: string) {
   const cleanBase = baseUrl.replace(/\/$/, '');
@@ -326,10 +341,14 @@ export async function handleTelegramUpdate(update: any) {
       }
 
       // Handle /start (or non-admin fallback for /admin)
-      if (text.startsWith('/start') || text.startsWith('/admin')) {
+      if (text.startsWith('/start') || text.startsWith('/admin') || msg.contact) {
         const welcomeText = getStartMessage(safeName, userLang);
+        const clearMsgId = await sendKeyboardRemovalMarker(chatId);
 
         await Promise.all([
+          clearMsgId
+            ? callTelegramApi('deleteMessage', { chat_id: chatId, message_id: clearMsgId })
+            : Promise.resolve(),
           sendTelegramMessage(chatId, welcomeText, {
             reply_markup: getMainInlineKeyboard(userLang),
           }),
