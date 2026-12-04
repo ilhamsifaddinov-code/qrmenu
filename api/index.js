@@ -1109,6 +1109,16 @@ async function sendTelegramMessage(chatId, text, options = {}) {
     disable_web_page_preview: true
   });
 }
+async function editTelegramMessage(chatId, messageId, text, options = {}) {
+  return callTelegramApi("editMessageText", {
+    chat_id: chatId,
+    message_id: messageId,
+    text,
+    parse_mode: options.parse_mode || "HTML",
+    reply_markup: options.reply_markup,
+    disable_web_page_preview: true
+  });
+}
 async function answerCallbackQuery(callbackQueryId, text, showAlert = false) {
   return callTelegramApi("answerCallbackQuery", {
     callback_query_id: callbackQueryId,
@@ -1120,13 +1130,11 @@ async function setupTelegramWebhook(baseUrl) {
   const cleanBase = baseUrl.replace(/\/$/, "");
   const webhookUrl = `${cleanBase}/api/telegram-webhook`;
   const webAppUrl = `${cleanBase}/?lang=qr`;
-  console.log(`[Telegram Setup] Setting webhook to: ${webhookUrl}`);
   const setHookRes = await callTelegramApi("setWebhook", {
     url: webhookUrl,
     allowed_updates: ["message", "callback_query"],
     drop_pending_updates: false
   });
-  console.log(`[Telegram Setup] Setting Chat Menu Button with Web App: ${webAppUrl}`);
   const setMenuRes = await callTelegramApi("setChatMenuButton", {
     menu_button: {
       type: "web_app",
@@ -1134,12 +1142,11 @@ async function setupTelegramWebhook(baseUrl) {
       web_app: { url: webAppUrl }
     }
   });
-  console.log(`[Telegram Setup] Setting Bot Commands`);
   const setCommandsRes = await callTelegramApi("setMyCommands", {
     commands: [
-      { command: "start", description: "Botni ishga tushirish / Start" },
-      { command: "help", description: "Yordam va qo'llanma / Help" },
-      { command: "lang", description: "Tilni tanlash / Tildi saylaw / Language" }
+      { command: "start", description: "Botn\u0131 qayta iske t\xFAsiriw / Botni ishga tushirish" },
+      { command: "help", description: "Q\u0131sqa t\xFAsinik h\xE1m j\xE1rdem / Yordam" },
+      { command: "lang", description: "Tildi saylaw / Tilni tanlash / Language" }
     ]
   });
   return {
@@ -1150,39 +1157,32 @@ async function setupTelegramWebhook(baseUrl) {
     webAppUrl
   };
 }
-function getReplyKeyboard(lang = "qr") {
+function getMainInlineKeyboard(lang = "qr") {
   const webAppTarget = `${WEB_APP_URL}/?lang=${lang}`;
-  let openMenuLabel = "\u{1F370} Menyudi ash\u0131w";
-  let sendPhoneLabel = "\u{1F4F1} Nomerdi jiberiw";
+  let openMenuLabel = "\u{1F370} Onlayn Menyudi ash\u0131w";
   let selectLangLabel = "\u{1F310} Tildi saylaw";
   let helpLabel = "\u2139\uFE0F J\xE1rdem";
   if (lang === "uz") {
-    openMenuLabel = "\u{1F370} Menyuni ochish";
-    sendPhoneLabel = "\u{1F4F1} Raqamni yuborish";
+    openMenuLabel = "\u{1F370} Onlayn Menyuni ochish";
     selectLangLabel = "\u{1F310} Tilni tanlash";
     helpLabel = "\u2139\uFE0F Yordam";
   } else if (lang === "ru") {
-    openMenuLabel = "\u{1F370} \u041E\u0442\u043A\u0440\u044B\u0442\u044C \u043C\u0435\u043D\u044E";
-    sendPhoneLabel = "\u{1F4F1} \u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u043D\u043E\u043C\u0435\u0440";
+    openMenuLabel = "\u{1F370} \u041E\u0442\u043A\u0440\u044B\u0442\u044C \u043E\u043D\u043B\u0430\u0439\u043D-\u043C\u0435\u043D\u044E";
     selectLangLabel = "\u{1F310} \u0421\u043C\u0435\u043D\u0438\u0442\u044C \u044F\u0437\u044B\u043A";
     helpLabel = "\u2139\uFE0F \u041F\u043E\u043C\u043E\u0449\u044C";
   } else if (lang === "en") {
-    openMenuLabel = "\u{1F370} Open Menu";
-    sendPhoneLabel = "\u{1F4F1} Send Phone";
-    selectLangLabel = "\u{1F310} Select Language";
+    openMenuLabel = "\u{1F370} Open Online Menu";
+    selectLangLabel = "\u{1F310} Language";
     helpLabel = "\u2139\uFE0F Help";
   }
   return {
-    keyboard: [
+    inline_keyboard: [
       [{ text: openMenuLabel, web_app: { url: webAppTarget } }],
       [
-        { text: sendPhoneLabel, request_contact: true },
-        { text: selectLangLabel }
-      ],
-      [{ text: helpLabel }]
-    ],
-    resize_keyboard: true,
-    is_persistent: true
+        { text: selectLangLabel, callback_data: "open_lang" },
+        { text: helpLabel, callback_data: "open_help" }
+      ]
+    ]
   };
 }
 function getLangSelectInlineKeyboard() {
@@ -1201,81 +1201,91 @@ function getLangSelectInlineKeyboard() {
 }
 function getStartMessage(userName, lang = "qr") {
   if (lang === "uz") {
-    return `Salom <b>${userName}</b>, siz Cake Bumer telegram botiga xush kelibsiz! \u{1F370}
+    return `Salom, <b>${userName}</b>! Cake Bumer botimizga xush kelibsiz! \u{1F370}
 
-Bu yerda siz mazali shirinliklarimiz, eksklyuziv tortlarimiz va ichimliklarimiz menyusi bilan tanishishingiz hamda buyurtma berishingiz mumkin.
+Ushbu bot orqali kafemizning barcha shirinliklari, tortlari va qahvalarini onlayn menyudan ko'rib, tez buyurtma berishingiz mumkin.
 
-\u{1F447} Menyuni ko'rish uchun pastdagi <b>"\u{1F370} Menyuni ochish"</b> tugmasini bosing:`;
+\u{1F4CC} <b>Buyruqlar:</b>
+\u2022 /start \u2014 botni qayta ishga tushiradi
+\u2022 /help \u2014 qisqa tushuntirish va yordam beradi
+\u2022 /lang \u2014 tilni tanlash (QR / UZ / RU / EN)
+
+\u{1F447} <b>Onlayn menyuni ochish uchun quyidagi tugmani bosing:</b>`;
   } else if (lang === "ru") {
-    return `\u0417\u0434\u0440\u0430\u0432\u0441\u0442\u0432\u0443\u0439\u0442\u0435 <b>${userName}</b>, \u0432\u044B \u0434\u043E\u0431\u0440\u043E \u043F\u043E\u0436\u0430\u043B\u043E\u0432\u0430\u0442\u044C \u0432 \u0442\u0435\u043B\u0435\u0433\u0440\u0430\u043C \u0431\u043E\u0442 Cake Bumer! \u{1F370}
+    return `\u0417\u0434\u0440\u0430\u0432\u0441\u0442\u0432\u0443\u0439\u0442\u0435, <b>${userName}</b>! \u0414\u043E\u0431\u0440\u043E \u043F\u043E\u0436\u0430\u043B\u043E\u0432\u0430\u0442\u044C \u0432 \u043D\u0430\u0448 \u0431\u043E\u0442 Cake Bumer! \u{1F370}
 
-\u0417\u0434\u0435\u0441\u044C \u0432\u044B \u043C\u043E\u0436\u0435\u0442\u0435 \u043E\u0437\u043D\u0430\u043A\u043E\u043C\u0438\u0442\u044C\u0441\u044F \u0441 \u043D\u0430\u0448\u0438\u043C \u043C\u0435\u043D\u044E \u0434\u0435\u0441\u0435\u0440\u0442\u043E\u0432, \u0444\u0438\u0440\u043C\u0435\u043D\u043D\u044B\u0445 \u0442\u043E\u0440\u0442\u043E\u0432 \u0438 \u043D\u0430\u043F\u0438\u0442\u043A\u043E\u0432, \u0430 \u0442\u0430\u043A\u0436\u0435 \u043E\u0444\u043E\u0440\u043C\u0438\u0442\u044C \u0437\u0430\u043A\u0430\u0437.
+\u0427\u0435\u0440\u0435\u0437 \u044D\u0442\u043E\u0442 \u0431\u043E\u0442 \u0432\u044B \u043C\u043E\u0436\u0435\u0442\u0435 \u043E\u0442\u043A\u0440\u044B\u0442\u044C \u043E\u043D\u043B\u0430\u0439\u043D-\u043C\u0435\u043D\u044E \u0432\u0441\u0435\u0445 \u043D\u0430\u0448\u0438\u0445 \u0434\u0435\u0441\u0435\u0440\u0442\u043E\u0432, \u0442\u043E\u0440\u0442\u043E\u0432 \u0438 \u043A\u043E\u0444\u0435 \u0438 \u0431\u044B\u0441\u0442\u0440\u043E \u043E\u0444\u043E\u0440\u043C\u0438\u0442\u044C \u0437\u0430\u043A\u0430\u0437.
 
-\u{1F447} \u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043A\u043D\u043E\u043F\u043A\u0443 <b>"\u{1F370} \u041E\u0442\u043A\u0440\u044B\u0442\u044C \u043C\u0435\u043D\u044E"</b> \u043D\u0438\u0436\u0435, \u0447\u0442\u043E\u0431\u044B \u043E\u0442\u043A\u0440\u044B\u0442\u044C \u043E\u043D\u043B\u0430\u0439\u043D \u043C\u0435\u043D\u044E:`;
+\u{1F4CC} <b>\u041A\u043E\u043C\u0430\u043D\u0434\u044B:</b>
+\u2022 /start \u2014 \u043F\u0435\u0440\u0435\u0437\u0430\u043F\u0443\u0441\u043A\u0430\u0435\u0442 \u0431\u043E\u0442\u0430
+\u2022 /help \u2014 \u043A\u0440\u0430\u0442\u043A\u0430\u044F \u0441\u043F\u0440\u0430\u0432\u043A\u0430 \u0438 \u043F\u043E\u043C\u043E\u0449\u044C
+\u2022 /lang \u2014 \u0432\u044B\u0431\u043E\u0440 \u044F\u0437\u044B\u043A\u0430 (QR / UZ / RU / EN)
+
+\u{1F447} <b>\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043A\u043D\u043E\u043F\u043A\u0443 \u043D\u0438\u0436\u0435, \u0447\u0442\u043E\u0431\u044B \u043E\u0442\u043A\u0440\u044B\u0442\u044C \u043E\u043D\u043B\u0430\u0439\u043D-\u043C\u0435\u043D\u044E:</b>`;
   } else if (lang === "en") {
-    return `Hello <b>${userName}</b>, welcome to Cake Bumer telegram bot! \u{1F370}
+    return `Hello, <b>${userName}</b>! Welcome to our Cake Bumer bot! \u{1F370}
 
-Here you can explore our menu of delicious desserts, premium cakes, and coffee, and place your order.
+Here you can browse our full online menu of desserts, signature cakes, and coffee and place orders easily.
 
-\u{1F447} Tap the <b>"\u{1F370} Open Menu"</b> button below to open the online menu:`;
+\u{1F4CC} <b>Commands:</b>
+\u2022 /start \u2014 restarts the bot
+\u2022 /help \u2014 gives a short guide and help
+\u2022 /lang \u2014 change language (QR / UZ / RU / EN)
+
+\u{1F447} <b>Tap the button below to open the online menu:</b>`;
   }
-  return `S\xE1lem <b>${userName}</b>, siz Cake Bumer telegram bot\u0131na xosh keldi\u0144iz! \u{1F370}
+  return `S\xE1lem, <b>${userName}</b>! Cake Bumer bot\u0131m\u0131z\u01F5a xosh keldi\u0144iz! \u{1F370}
 
-Bul jerde siz mazal\u0131 shiyrinliklerimiz, eksklyuziv tortlar\u0131m\u0131z h\xE1m ishimliklerimiz menyusi menen tan\u0131sa alas\u0131z h\xE1m buy\u0131rtpa bere alas\u0131z.
+Bul bot arqal\u0131 kafemizdi\u0144 barl\u0131q shiyrinlikleri, tortlar\u0131 h\xE1m kofelerin onlayn menyudan k\xF3rip, tez buy\u0131rtpa bere alas\u0131z.
 
-\u{1F447} Menyudi k\xF3riw ush\u0131n t\xF3mendegi <b>"\u{1F370} Menyudi ash\u0131w"</b> t\xFAymesin bas\u0131\u0144:`;
+\u{1F4CC} <b>Buyr\u0131qlar:</b>
+\u2022 /start \u2014 botn\u0131 qayta iske t\xFAsiredi
+\u2022 /help \u2014 q\u0131sqa t\xFAsinik h\xE1m j\xE1rdem beredi
+\u2022 /lang \u2014 tildi saylaw (QR / UZ / RU / EN)
+
+\u{1F447} <b>Onlayn menyudi ash\u0131w ush\u0131n t\xF3mendegi t\xFAymeni bas\u0131\u0144:</b>`;
 }
 function getHelpMessage(lang = "qr") {
   if (lang === "uz") {
-    return `\u2139\uFE0F <b>Cake Bumer boti bo'yicha yordam:</b>
+    return `\u2139\uFE0F <b>Cake Bumer boti \u2014 Qisqa tushuntirish:</b>
 
-\u{1F370} <b>Menyuni ochish</b> \u2014 pastdagi tugmani bosing va barcha shirinliklar, tortlar va qahvalarni ko'rib buyurtma bering.
-\u{1F4F1} <b>Raqamni yuborish</b> \u2014 telefon raqamingizni botga yuborish orqali buyurtmangizni tezroq rasmiylashtiring.
-\u{1F310} <b>Tilni tanlash</b> \u2014 bot va menyu tilini o'zingizga qulay qilib o'zgartiring.
+\u2022 <b>/start</b> \u2014 botni qayta ishga tushiradi va asosiy menyu tugmasini chiqaradi.
+\u2022 <b>/help</b> \u2014 bot qanday ishlashi haqida qisqa ma'lumot beradi.
+\u2022 <b>/lang</b> \u2014 interfeys tilini (Qaraqalpaqsha, O'zbekcha, \u0420\u0443\u0441\u0441\u043A\u0438\u0439, English) o'zgartiradi.
 
-\u{1F4CD} Bizning manzil: Nukus shahri, Cake Bumer Dessert Caf\xE9.`;
+\u{1F370} <b>Onlayn Menyu</b> tugmasi orqali barcha shirinliklar narxi, tarkibi va kaloriyasini ko'rib, to'g'ridan-to'g'ri buyurtma berishingiz, ofitsiant chaqirishingiz va hisob so'rashingiz mumkin.
+
+\u{1F4CD} Manzil: Nukus shahri, Cake Bumer Dessert Caf\xE9.`;
   } else if (lang === "ru") {
-    return `\u2139\uFE0F <b>\u041F\u043E\u043C\u043E\u0449\u044C \u043F\u043E \u0431\u043E\u0442\u0443 Cake Bumer:</b>
+    return `\u2139\uFE0F <b>\u0411\u043E\u0442 Cake Bumer \u2014 \u041A\u0440\u0430\u0442\u043A\u0430\u044F \u0438\u043D\u0441\u0442\u0440\u0443\u043A\u0446\u0438\u044F:</b>
 
-\u{1F370} <b>\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u043C\u0435\u043D\u044E</b> \u2014 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \u043A\u043D\u043E\u043F\u043A\u0443 \u043D\u0438\u0436\u0435, \u0447\u0442\u043E\u0431\u044B \u043E\u0442\u043A\u0440\u044B\u0442\u044C \u0438\u043D\u0442\u0435\u0440\u0430\u043A\u0442\u0438\u0432\u043D\u043E\u0435 \u043C\u0435\u043D\u044E \u0438 \u0437\u0430\u043A\u0430\u0437\u0430\u0442\u044C \u0434\u0435\u0441\u0435\u0440\u0442\u044B.
-\u{1F4F1} <b>\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u043D\u043E\u043C\u0435\u0440</b> \u2014 \u043E\u0442\u043F\u0440\u0430\u0432\u044C\u0442\u0435 \u043D\u043E\u043C\u0435\u0440 \u0442\u0435\u043B\u0435\u0444\u043E\u043D\u0430 \u0434\u043B\u044F \u0431\u044B\u0441\u0442\u0440\u043E\u0439 \u0441\u0432\u044F\u0437\u0438 \u0438 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043D\u0438\u044F \u0437\u0430\u043A\u0430\u0437\u0430.
-\u{1F310} <b>\u0421\u043C\u0435\u043D\u0438\u0442\u044C \u044F\u0437\u044B\u043A</b> \u2014 \u0432\u044B\u0431\u043E\u0440 \u044F\u0437\u044B\u043A\u0430 \u0431\u043E\u0442\u0430 \u0438 \u043C\u0435\u043D\u044E.
+\u2022 <b>/start</b> \u2014 \u043F\u0435\u0440\u0435\u0437\u0430\u043F\u0443\u0441\u043A\u0430\u0435\u0442 \u0431\u043E\u0442\u0430 \u0438 \u043F\u043E\u043A\u0430\u0437\u044B\u0432\u0430\u0435\u0442 \u043A\u043D\u043E\u043F\u043A\u0443 \u043C\u0435\u043D\u044E.
+\u2022 <b>/help</b> \u2014 \u043F\u043E\u043A\u0430\u0437\u044B\u0432\u0430\u0435\u0442 \u043A\u0440\u0430\u0442\u043A\u043E\u0435 \u0440\u0443\u043A\u043E\u0432\u043E\u0434\u0441\u0442\u0432\u043E \u043F\u043E \u0432\u043E\u0437\u043C\u043E\u0436\u043D\u043E\u0441\u0442\u044F\u043C \u0431\u043E\u0442\u0430.
+\u2022 <b>/lang</b> \u2014 \u0441\u043C\u0435\u043D\u0430 \u044F\u0437\u044B\u043A\u0430 (Qaraqalpaqsha, O'zbekcha, \u0420\u0443\u0441\u0441\u043A\u0438\u0439, English).
 
-\u{1F4CD} \u041D\u0430\u0448 \u0430\u0434\u0440\u0435\u0441: \u0433. \u041D\u0443\u043A\u0443\u0441, Cake Bumer Dessert Caf\xE9.`;
+\u{1F370} \u0427\u0435\u0440\u0435\u0437 \u043A\u043D\u043E\u043F\u043A\u0443 <b>\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u043E\u043D\u043B\u0430\u0439\u043D-\u043C\u0435\u043D\u044E</b> \u0432\u044B \u043C\u043E\u0436\u0435\u0442\u0435 \u043F\u043E\u0441\u043C\u043E\u0442\u0440\u0435\u0442\u044C \u0434\u0435\u0441\u0435\u0440\u0442\u044B, \u043E\u0444\u043E\u0440\u043C\u0438\u0442\u044C \u0437\u0430\u043A\u0430\u0437, \u0432\u044B\u0437\u0432\u0430\u0442\u044C \u043E\u0444\u0438\u0446\u0438\u0430\u043D\u0442\u0430 \u0438 \u0437\u0430\u043F\u0440\u043E\u0441\u0438\u0442\u044C \u0441\u0447\u0435\u0442.
+
+\u{1F4CD} \u0410\u0434\u0440\u0435\u0441: \u0433. \u041D\u0443\u043A\u0443\u0441, Cake Bumer Dessert Caf\xE9.`;
   } else if (lang === "en") {
-    return `\u2139\uFE0F <b>Cake Bumer Bot Help:</b>
+    return `\u2139\uFE0F <b>Cake Bumer Bot \u2014 Quick Guide:</b>
 
-\u{1F370} <b>Open Menu</b> \u2014 click the button below to browse our desserts and place orders.
-\u{1F4F1} <b>Send Phone</b> \u2014 share your phone number for quick checkout and order updates.
-\u{1F310} <b>Select Language</b> \u2014 change language of the bot and menu.
+\u2022 <b>/start</b> \u2014 restarts the bot and shows the menu button.
+\u2022 <b>/help</b> \u2014 gives a brief explanation of how the bot works.
+\u2022 <b>/lang</b> \u2014 switch language (Qaraqalpaqsha, O'zbekcha, \u0420\u0443\u0441\u0441\u043A\u0438\u0439, English).
+
+\u{1F370} Tap <b>Open Online Menu</b> below to explore desserts, place orders, call a waiter, or request your bill.
 
 \u{1F4CD} Location: Nukus city, Cake Bumer Dessert Caf\xE9.`;
   }
-  return `\u2139\uFE0F <b>Cake Bumer bot\u0131 boy\u0131nsha j\xE1rdem:</b>
+  return `\u2139\uFE0F <b>Cake Bumer bot\u0131 \u2014 Q\u0131sqa t\xFAsinik:</b>
 
-\u{1F370} <b>Menyudi ash\u0131w</b> \u2014 t\xF3mendegi t\xFAymeni bas\u0131\u0144 h\xE1m barl\u0131q shiyrinlikler, tortlar h\xE1m kofelerimizdi saylap buy\u0131rtpa beri\u0144.
-\u{1F4F1} <b>Nomerdi jiberiw</b> \u2014 telefon nomeri\u0144izdi jiberiw arqal\u0131 buy\u0131rtpa\u0144\u0131zd\u0131 tez tast\u0131y\u0131qla\u0144.
-\u{1F310} <b>Tildi saylaw</b> \u2014 bot h\xE1m menyu tilin \xF3zgertiw.
+\u2022 <b>/start</b> \u2014 botn\u0131 qayta iske t\xFAsiredi h\xE1m menyu t\xFAymesin k\xF3rsetedi.
+\u2022 <b>/help</b> \u2014 bot qalay islewi haqq\u0131nda q\u0131sqa m\xE1limleme beredi.
+\u2022 <b>/lang</b> \u2014 bot tilin (Qaraqalpaqsha, O'zbekcha, \u0420\u0443\u0441\u0441\u043A\u0438\u0439, English) \xF3zgertedi.
+
+\u{1F370} <b>Onlayn Menyudi ash\u0131w</b> t\xFAymesi arqal\u0131 barl\u0131q shiyrinliklerdi\u0144 bahas\u0131n, quram\u0131n k\xF3rip, buy\u0131rtpa beriw, ofitsiant shaq\u0131r\u0131w h\xE1m esap soraw m\xFAmkin.
 
 \u{1F4CD} M\xE1nzilimiz: N\xF3kis qalas\u0131, Cake Bumer Dessert Caf\xE9.`;
-}
-function getContactSuccessMessage(userName, phone, lang = "qr") {
-  if (lang === "uz") {
-    return `\u2705 Rahmat <b>${userName}</b>, telefon raqamingiz muvaffaqiyatli saqlandi: <b>${phone}</b> \u{1F4F1}
-
-Endi bemalol quyidagi tugma orqali menyuni ochib, sevimli shirinliklaringizga buyurtma berishingiz mumkin!`;
-  } else if (lang === "ru") {
-    return `\u2705 \u0421\u043F\u0430\u0441\u0438\u0431\u043E <b>${userName}</b>, \u0432\u0430\u0448 \u043D\u043E\u043C\u0435\u0440 \u0442\u0435\u043B\u0435\u0444\u043E\u043D\u0430 \u0443\u0441\u043F\u0435\u0448\u043D\u043E \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D: <b>${phone}</b> \u{1F4F1}
-
-\u0422\u0435\u043F\u0435\u0440\u044C \u0432\u044B \u043C\u043E\u0436\u0435\u0442\u0435 \u043D\u0430\u0436\u0430\u0442\u044C \u043A\u043D\u043E\u043F\u043A\u0443 \u043D\u0438\u0436\u0435, \u043E\u0442\u043A\u0440\u044B\u0442\u044C \u043C\u0435\u043D\u044E \u0438 \u0441\u0434\u0435\u043B\u0430\u0442\u044C \u0437\u0430\u043A\u0430\u0437!`;
-  } else if (lang === "en") {
-    return `\u2705 Thank you <b>${userName}</b>, your phone number has been saved: <b>${phone}</b> \u{1F4F1}
-
-Now you can tap the button below to open the menu and place your order!`;
-  }
-  return `\u2705 Raxmet <b>${userName}</b>, telefon nomeri\u0144iz tab\u0131sl\u0131 saqland\u0131: <b>${phone}</b> \u{1F4F1}
-
-Endi t\xF3mendegi t\xFAyme arqal\u0131 menyudi ash\u0131p, jaqs\u0131 k\xF3rgen shiyrinlikleri\u0144izge buy\u0131rtpa bere alas\u0131z!`;
 }
 async function handleTelegramUpdate(update) {
   if (!update) return;
@@ -1289,33 +1299,14 @@ async function handleTelegramUpdate(update) {
       const rawName = from.username ? `@${from.username}` : [from.first_name, from.last_name].filter(Boolean).join(" ") || "Miyhman";
       const safeName = rawName.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
       const existingUser = await getTelegramUser(userId);
-      let userLang = existingUser?.lang || "qr";
-      if (msg.contact && msg.contact.phone_number) {
-        let phone = msg.contact.phone_number;
-        if (!phone.startsWith("+")) phone = `+${phone}`;
-        const replyText = getContactSuccessMessage(safeName, phone, userLang);
-        await Promise.all([
-          sendTelegramMessage(chatId, replyText, {
-            reply_markup: getReplyKeyboard(userLang)
-          }),
-          saveTelegramUser({
-            id: userId,
-            first_name: from.first_name,
-            last_name: from.last_name,
-            username: from.username,
-            phone_number: phone,
-            lang: userLang
-          })
-        ]);
-        return;
-      }
+      const userLang = existingUser?.lang || "qr";
       const text = (msg.text || "").trim();
       if (text === "/admin" || text.startsWith("/admin ")) {
-        if (String(userId) === ADMIN_ID) {
+        if (ADMIN_ID && String(userId) === String(ADMIN_ID)) {
           const adminUrl = `${WEB_APP_URL}/?admin=true&lang=${userLang}`;
           const adminText = userLang === "qr" ? `\u{1F451} <b>Admin Paneli \u2014 Cake Bumer</b>
 
-S\xE1lem <b>${safeName}</b>! Siz sistem administrator\u0131s\u0131z.
+S\xE1lem, <b>${safeName}</b>! Siz sistem administrator\u0131s\u0131z.
 T\xF3mendegi t\xFAyme arqal\u0131 Admin Panelge kirip, barl\u0131q buy\u0131rtpalar, ofitsiant shaq\u0131r\u0131wlar\u0131, stollar QR-kodlar\u0131, statistika h\xE1m menyudi basqara alas\u0131z.
 
 \u{1F447} Admin paneldi ash\u0131w ush\u0131n t\xF3mendegi t\xFAymeni bas\u0131\u0144:` : userLang === "ru" ? `\u{1F451} <b>\u041F\u0430\u043D\u0435\u043B\u044C \u0430\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0442\u043E\u0440\u0430 \u2014 Cake Bumer</b>
@@ -1325,12 +1316,12 @@ T\xF3mendegi t\xFAyme arqal\u0131 Admin Panelge kirip, barl\u0131q buy\u0131rtpa
 
 \u{1F447} \u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043A\u043D\u043E\u043F\u043A\u0443 \u043D\u0438\u0436\u0435, \u0447\u0442\u043E\u0431\u044B \u043E\u0442\u043A\u0440\u044B\u0442\u044C \u043F\u0430\u043D\u0435\u043B\u044C \u0430\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0442\u043E\u0440\u0430:` : userLang === "en" ? `\u{1F451} <b>Admin Panel \u2014 Cake Bumer</b>
 
-Hello <b>${safeName}</b>! You are a system administrator.
+Hello, <b>${safeName}</b>! You are a system administrator.
 Tap below to open the Admin Panel and manage orders, waiter calls, tables, statistics, and menu items.
 
 \u{1F447} Tap below to open Admin Panel:` : `\u{1F451} <b>Admin Paneli \u2014 Cake Bumer</b>
 
-Salom <b>${safeName}</b>! Siz tizim administratorisiz.
+Salom, <b>${safeName}</b>! Siz tizim administratorisiz.
 Quyidagi tugma orqali Admin Panelga kirib, barcha buyurtmalar, ofitsiant chaqiruvlari, stollar QR-kodlari, statistika va menyuni boshqarishingiz mumkin.
 
 \u{1F447} Admin panelni ochish uchun quyidagi tugmani bosing:`;
@@ -1353,7 +1344,7 @@ Quyidagi tugma orqali Admin Panelga kirib, barcha buyurtmalar, ofitsiant chaqiru
         const welcomeText = getStartMessage(safeName, userLang);
         await Promise.all([
           sendTelegramMessage(chatId, welcomeText, {
-            reply_markup: getReplyKeyboard(userLang)
+            reply_markup: getMainInlineKeyboard(userLang)
           }),
           saveTelegramUser({
             id: userId,
@@ -1368,7 +1359,7 @@ Quyidagi tugma orqali Admin Panelga kirib, barcha buyurtmalar, ofitsiant chaqiru
       if (text.startsWith("/help") || text.includes("Yordam") || text.includes("J\xE1rdem") || text.includes("\u041F\u043E\u043C\u043E\u0449\u044C") || text.includes("Help")) {
         const helpText = getHelpMessage(userLang);
         await sendTelegramMessage(chatId, helpText, {
-          reply_markup: getReplyKeyboard(userLang)
+          reply_markup: getMainInlineKeyboard(userLang)
         });
         return;
       }
@@ -1384,15 +1375,16 @@ Quyidagi tugma orqali Admin Panelga kirib, barcha buyurtmalar, ofitsiant chaqiru
       }
       const fallbackPrompt = getStartMessage(safeName, userLang);
       await sendTelegramMessage(chatId, fallbackPrompt, {
-        reply_markup: getReplyKeyboard(userLang)
+        reply_markup: getMainInlineKeyboard(userLang)
       });
       return;
     }
     if (update.callback_query) {
       const cb = update.callback_query;
       const cbId = cb.id;
-      const data = cb.data;
+      const data = cb.data || "";
       const chatId = cb.message?.chat?.id;
+      const messageId = cb.message?.message_id;
       const from = cb.from;
       if (!chatId || !from) {
         await answerCallbackQuery(cbId);
@@ -1400,6 +1392,31 @@ Quyidagi tugma orqali Admin Panelga kirib, barcha buyurtmalar, ofitsiant chaqiru
       }
       const rawName = from.username ? `@${from.username}` : [from.first_name, from.last_name].filter(Boolean).join(" ") || "Miyhman";
       const safeName = rawName.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const existingUser = await getTelegramUser(from.id);
+      const userLang = existingUser?.lang || "qr";
+      if (data === "open_lang") {
+        await Promise.all([
+          answerCallbackQuery(cbId),
+          sendTelegramMessage(
+            chatId,
+            `\u{1F310} <b>Tildi sayla\u0144 / Tilni tanlang / \u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u044F\u0437\u044B\u043A / Select language:</b>`,
+            {
+              reply_markup: getLangSelectInlineKeyboard()
+            }
+          )
+        ]);
+        return;
+      }
+      if (data === "open_help") {
+        const helpText = getHelpMessage(userLang);
+        await Promise.all([
+          answerCallbackQuery(cbId),
+          sendTelegramMessage(chatId, helpText, {
+            reply_markup: getMainInlineKeyboard(userLang)
+          })
+        ]);
+        return;
+      }
       if (data.startsWith("set_lang_")) {
         const newLang = data.replace("set_lang_", "");
         let ack = "Til tab\u0131sl\u0131 \xF3zgertildi!";
@@ -1407,13 +1424,18 @@ Quyidagi tugma orqali Admin Panelga kirib, barcha buyurtmalar, ofitsiant chaqiru
         else if (newLang === "ru") ack = "\u042F\u0437\u044B\u043A \u0443\u0441\u043F\u0435\u0448\u043D\u043E \u0438\u0437\u043C\u0435\u043D\u0435\u043D!";
         else if (newLang === "en") ack = "Language changed successfully!";
         const startMsg = getStartMessage(safeName, newLang);
-        await Promise.all([
-          answerCallbackQuery(cbId, ack, false),
-          sendTelegramMessage(chatId, `\u2705 ${ack}
+        const updateAction = messageId ? editTelegramMessage(chatId, messageId, `\u2705 ${ack}
 
 ${startMsg}`, {
-            reply_markup: getReplyKeyboard(newLang)
-          }),
+          reply_markup: getMainInlineKeyboard(newLang)
+        }) : sendTelegramMessage(chatId, `\u2705 ${ack}
+
+${startMsg}`, {
+          reply_markup: getMainInlineKeyboard(newLang)
+        });
+        await Promise.all([
+          answerCallbackQuery(cbId, ack, false),
+          updateAction,
           saveTelegramUser({
             id: from.id,
             first_name: from.first_name,
